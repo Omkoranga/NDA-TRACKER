@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NDA 2026 Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Exo+2:wght@300;400;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a1a0a;
+    --card: #0f1f0f;
+    --card2: #142014;
+    --border: #1e3020;
+    --gold: #c8a84b;
+    --gold-light: #f0d060;
+    --text: #c8bc96;
+    --text-dim: #607060;
+    --white: #eee8d5;
+    --p1: #7c4dff;
+    --p1-l: #b388ff;
+    --p2: #0097a7;
+    --p2-l: #4dd0e1;
+    --easy-l: #66bb6a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: 'Exo 2', sans-serif; min-height: 100vh; }
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 48px, rgba(200,168,75,.025) 48px, rgba(200,168,75,.025) 49px),
+      repeating-linear-gradient(90deg, transparent, transparent 48px, rgba(200,168,75,.025) 48px, rgba(200,168,75,.025) 49px);
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; position: relative; z-index: 1; }
+
+  /* SYNC INDICATOR */
+  .sync-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 14px; background: var(--card2); border: 1px solid var(--border);
+    border-radius: 3px; margin-bottom: 10px; font-family: 'Share Tech Mono', monospace;
+    font-size: 11px; color: var(--text-dim);
+  }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #888; transition: background .3s; }
+  .sync-dot.connected { background: var(--easy-l); animation: pulse 2s infinite; }
+  .sync-dot.syncing { background: var(--gold); }
+  .sync-dot.error { background: #ef5350; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* TOP BAR */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; background: var(--card); border: 1px solid var(--gold);
+    border-radius: 4px; margin-bottom: 14px; gap: 12px; flex-wrap: wrap;
+  }
+  .topbar-title { font-family: 'Rajdhani', sans-serif; font-size: 22px; font-weight: 700; color: var(--white); }
+  .topbar-title span { color: var(--gold); }
+  .countdown-chip {
+    background: var(--gold); color: #0a1a0a;
+    font-family: 'Share Tech Mono', monospace; font-size: 12px; font-weight: 700;
+    padding: 5px 14px; border-radius: 2px; letter-spacing: 1px;
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex; gap: 4px; margin-bottom: 16px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 4px; padding: 6px; flex-wrap: wrap;
+  }
+  .tab-btn {
+    flex: 1; min-width: 110px; padding: 9px 14px;
+    background: transparent; border: none; cursor: pointer;
+    font-family: 'Rajdhani', sans-serif; font-size: 14px; font-weight: 600;
+    color: var(--text-dim); letter-spacing: 1px; border-radius: 2px; transition: all .2s;
+  }
+  .tab-btn.active { background: var(--gold); color: #0a1a0a; }
+  .tab-btn:hover:not(.active) { color: var(--gold); background: rgba(200,168,75,.1); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* PLAYER BAR */
+  .player-bar {
+    display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center;
+  }
+  .player-btn {
+    padding: 8px 20px; border-radius: 3px; border: 2px solid;
+    font-family: 'Rajdhani', sans-serif; font-size: 15px; font-weight: 700;
+    cursor: pointer; transition: all .2s; letter-spacing: 1px; background: transparent;
+  }
+  .edit-btn {
+    margin-left: auto; background: transparent; border: 1px solid var(--border);
+    color: var(--text-dim); font-family: 'Rajdhani', sans-serif; font-size: 12px;
+    padding: 5px 12px; cursor: pointer; border-radius: 2px; letter-spacing: 1px; transition: all .2s;
+  }
+  .edit-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+  /* OVERVIEW */
+  .overview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .ov-card { background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 14px 18px; }
+  .ov-name { font-family: 'Rajdhani', sans-serif; font-size: 13px; letter-spacing: 2px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .ov-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .ov-stat { font-family: 'Share Tech Mono', monospace; font-size: 26px; font-weight: 700; color: var(--white); }
+  .ov-stat span { font-size: 12px; color: var(--text-dim); }
+  .ov-bar { height: 6px; background: var(--border); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .ov-fill { height: 100%; border-radius: 3px; transition: width .4s ease; }
+
+  /* PHASE */
+  .phase-block { margin-bottom: 22px; }
+  .phase-hdr {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px; margin-bottom: 10px;
+    border-left: 3px solid var(--gold); background: var(--card2);
+  }
+  .phase-hdr h3 { font-family: 'Rajdhani', sans-serif; font-size: 17px; font-weight: 700; color: var(--white); }
+  .phase-hdr .dates { margin-left: auto; font-family: 'Share Tech Mono', monospace; font-size: 10px; color: var(--gold); }
+
+  /* WEEK */
+  .week-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px,1fr)); gap: 10px; }
+  .week-card { background: var(--card); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; transition: border-color .2s; }
+  .week-card:hover { border-color: rgba(200,168,75,.4); }
+  .week-hdr { padding: 9px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+  .week-hdr.easy   { background: rgba(102,187,106,.1); }
+  .week-hdr.medium { background: rgba(255,160,64,.1); }
+  .week-hdr.hard   { background: rgba(239,83,80,.1); }
+  .week-hdr.gold   { background: rgba(200,168,75,.1); }
+  .week-hdr.rev    { background: rgba(66,165,245,.1); }
+  .week-lbl  { font-family: 'Rajdhani', sans-serif; font-size: 14px; font-weight: 700; color: var(--white); }
+  .week-date { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: var(--text-dim); }
+
+  .chapter-list { padding: 10px 14px; }
+  .subj-tag {
+    display: inline-block; font-family: 'Rajdhani', sans-serif; font-size: 10px;
+    font-weight: 700; letter-spacing: 2px; padding: 2px 8px; border-radius: 2px; margin: 6px 0 5px;
+  }
+  .tag-math { background: rgba(200,168,75,.15); color: var(--gold-light); border: 1px solid rgba(200,168,75,.3); }
+  .tag-gat  { background: rgba(102,187,106,.15); color: #a5d6a7; border: 1px solid rgba(102,187,106,.3); }
+  .tag-eng  { background: rgba(66,165,245,.15); color: #90caf9; border: 1px solid rgba(66,165,245,.3); }
+  .tag-rev  { background: rgba(200,168,75,.15); color: var(--gold-light); border: 1px solid rgba(200,168,75,.4); }
+
+  /* CHAPTER ITEM */
+  .ch-item { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+  .ch-item:last-child { border-bottom: none; }
+  .ch-text  { font-size: 12.5px; line-height: 1.4; flex: 1; }
+  .ch-days  { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: var(--text-dim); }
+  .dual-checks { display: flex; gap: 5px; margin-top: 2px; }
+  .mini-check {
+    width: 20px; height: 20px; border-radius: 3px; border: 2px solid;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; cursor: pointer; transition: all .15s; font-weight: 900;
+    user-select: none; flex-shrink: 0;
+  }
+  .mini-check.done { color: #fff; }
+
+  /* DAILY */
+  .date-hdr {
+    font-family: 'Rajdhani', sans-serif; font-size: 14px; letter-spacing: 3px;
+    color: var(--text-dim); text-transform: uppercase; margin-bottom: 12px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .date-hdr::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .daily-slots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px,1fr)); gap: 10px; margin-bottom: 20px; }
+  .slot-card { background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 12px 14px; transition: border-color .3s; }
+  .slot-time  { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--gold); }
+  .slot-title { font-family: 'Rajdhani', sans-serif; font-size: 14px; font-weight: 700; color: var(--white); margin: 2px 0; }
+  .slot-sub   { font-size: 11px; color: var(--text-dim); }
+  .player-checks { display: flex; gap: 6px; margin-top: 8px; border-top: 1px solid var(--border); padding-top: 8px; }
+  .pcheck {
+    flex: 1; display: flex; align-items: center; gap: 6px;
+    padding: 6px 8px; border-radius: 3px; border: 1px solid var(--border);
+    cursor: pointer; transition: all .15s; user-select: none;
+  }
+  .pcheck-box {
+    width: 14px; height: 14px; border-radius: 2px; border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 900; transition: all .15s; flex-shrink: 0;
+  }
+  .pcheck-name { font-family: 'Rajdhani', sans-serif; font-size: 12px; letter-spacing: 1px; color: var(--text-dim); }
+  .pcheck.done .pcheck-name { color: var(--white); }
+
+  /* LEADERBOARD */
+  .lb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+  .lb-card { background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 18px 20px; text-align: center; }
+  .lb-avatar {
+    width: 60px; height: 60px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Rajdhani', sans-serif; font-size: 24px; font-weight: 700; color: #fff;
+    margin: 0 auto 10px;
+  }
+  .lb-pname  { font-family: 'Rajdhani', sans-serif; font-size: 18px; font-weight: 700; color: var(--white); margin-bottom: 4px; }
+  .lb-score  { font-family: 'Share Tech Mono', monospace; font-size: 32px; color: var(--gold); }
+  .lb-score span { font-size: 12px; color: var(--text-dim); }
+  .lb-sub    { font-size: 11px; color: var(--text-dim); margin-top: 4px; }
+  .lb-bar    { height: 8px; background: var(--border); border-radius: 4px; margin-top: 12px; overflow: hidden; }
+  .lb-fill   { height: 100%; border-radius: 4px; transition: width .4s; }
+  .streak-row { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 10px; justify-content: center; }
+  .streak-dot { width: 10px; height: 10px; border-radius: 2px; background: var(--border); }
+  .streak-dot.on { background: var(--easy-l); }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--card); border: 1px solid var(--gold); border-radius: 6px; padding: 24px; width: 92%; max-width: 420px; }
+  .modal h3 { font-family: 'Rajdhani', sans-serif; font-size: 18px; color: var(--white); margin-bottom: 18px; }
+  .modal-section { margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+  .modal-section:last-of-type { border-bottom: none; margin-bottom: 8px; }
+  .modal-section h4 { font-family: 'Rajdhani', sans-serif; font-size: 13px; letter-spacing: 2px; color: var(--text-dim); margin-bottom: 10px; }
+  .modal label { font-size: 12px; color: var(--text-dim); display: block; margin-bottom: 4px; font-family: 'Rajdhani', sans-serif; letter-spacing: 1px; }
+  .modal input[type=text] {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--white);
+    padding: 9px 12px; border-radius: 3px; font-family: 'Exo 2', sans-serif; font-size: 14px;
+    margin-bottom: 10px; outline: none;
+  }
+  .modal input[type=text]:focus { border-color: var(--gold); }
+  .color-swatches { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .swatch {
+    width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+    border: 3px solid transparent; transition: all .15s;
+  }
+  .swatch.selected { border-color: var(--white); transform: scale(1.15); }
+  .modal-btns { display: flex; gap: 8px; margin-top: 4px; }
+  .btn-save   { flex: 1; background: var(--gold); color: #0a1a0a; border: none; padding: 10px; font-family: 'Rajdhani', sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 1px; cursor: pointer; border-radius: 3px; }
+  .btn-cancel { flex: 1; background: transparent; color: var(--text-dim); border: 1px solid var(--border); padding: 10px; font-family: 'Rajdhani', sans-serif; font-size: 14px; cursor: pointer; border-radius: 3px; }
+
+  /* LOADING */
+  .loading-screen {
+    position: fixed; inset: 0; background: var(--bg); z-index: 200;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  }
+  .loading-screen.hidden { display: none; }
+  .loader { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--gold); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-screen p { font-family: 'Rajdhani', sans-serif; font-size: 14px; letter-spacing: 2px; color: var(--text-dim); }
+
+  @media(max-width:600px) {
+    .overview-grid, .lb-grid { grid-template-columns: 1fr; }
+    .week-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="loading-screen" id="loadingScreen">
+  <div class="loader"></div>
+  <p>CONNECTING TO FIREBASE...</p>
+</div>
+
+<div class="wrap">
+  <!-- SYNC BAR -->
+  <div class="sync-bar">
+    <div class="sync-dot" id="syncDot"></div>
+    <span id="syncText">Connecting...</span>
+    <span style="margin-left:auto;font-size:10px;opacity:.5">NDA-17080 · Firestore</span>
+  </div>
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-title">NDA <span>2026</span> Tracker</div>
+    <div id="cdChip" class="countdown-chip">103 DAYS LEFT</div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('chapters',this)">📚 Chapters</button>
+    <button class="tab-btn" onclick="switchTab('daily',this)">✅ Daily Tasks</button>
+    <button class="tab-btn" onclick="switchTab('leaderboard',this)">🏆 Progress</button>
+  </div>
+
+  <!-- ══ CHAPTERS ══ -->
+  <div id="tab-chapters" class="tab-panel active">
+    <div class="player-bar">
+      <div style="font-family:Rajdhani;font-size:12px;letter-spacing:2px;color:var(--text-dim)">VIEWING:</div>
+      <button class="player-btn active" id="pbtn1" onclick="setActivePlayer(1)">👤 <span id="pbtn1-name">Om</span></button>
+      <button class="player-btn" id="pbtn2" onclick="setActivePlayer(2)">👤 <span id="pbtn2-name">Shalini</span></button>
+      <button class="edit-btn" onclick="openEdit()">✏️ Edit Players</button>
+    </div>
+    <div class="overview-grid">
+      <div class="ov-card">
+        <div class="ov-name"><div class="ov-dot" id="ov-dot1"></div><span id="ov-name1" style="font-family:Rajdhani;font-size:13px;letter-spacing:2px">OM</span></div>
+        <div class="ov-stat"><span id="ov-done1">0</span> <span>/ <span id="ov-total1">0</span> chapters</span></div>
+        <div class="ov-bar"><div class="ov-fill" id="ov-bar1" style="width:0%"></div></div>
+      </div>
+      <div class="ov-card">
+        <div class="ov-name"><div class="ov-dot" id="ov-dot2"></div><span id="ov-name2" style="font-family:Rajdhani;font-size:13px;letter-spacing:2px">SHALINI</span></div>
+        <div class="ov-stat"><span id="ov-done2">0</span> <span>/ <span id="ov-total2">0</span> chapters</span></div>
+        <div class="ov-bar"><div class="ov-fill" id="ov-bar2" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div id="chapters-content"></div>
+  </div>
+
+  <!-- ══ DAILY ══ -->
+  <div id="tab-daily" class="tab-panel">
+    <div class="date-hdr">Today's Schedule — <span id="today-label" style="color:var(--gold)"></span></div>
+    <div id="daily-content" class="daily-slots-grid"></div>
+  </div>
+
+  <!-- ══ LEADERBOARD ══ -->
+  <div id="tab-leaderboard" class="tab-panel">
+    <div class="date-hdr">Overall Progress</div>
+    <div class="lb-grid">
+      <div class="lb-card">
+        <div class="lb-avatar" id="lb-av1">O</div>
+        <div class="lb-pname" id="lb-n1">Om</div>
+        <div class="lb-score"><span id="lb-pct1">0</span><span>%</span></div>
+        <div class="lb-sub"><span id="lb-ch1">0</span> chapters · <span id="lb-t1">0</span> tasks today</div>
+        <div class="lb-bar"><div class="lb-fill" id="lb-bar1" style="width:0%"></div></div>
+        <div class="streak-row" id="streak1"></div>
+      </div>
+      <div class="lb-card">
+        <div class="lb-avatar" id="lb-av2">S</div>
+        <div class="lb-pname" id="lb-n2">Shalini</div>
+        <div class="lb-score"><span id="lb-pct2">0</span><span>%</span></div>
+        <div class="lb-sub"><span id="lb-ch2">0</span> chapters · <span id="lb-t2">0</span> tasks today</div>
+        <div class="lb-bar"><div class="lb-fill" id="lb-bar2" style="width:0%"></div></div>
+        <div class="streak-row" id="streak2"></div>
+      </div>
+    </div>
+    <div class="date-hdr">Phase Breakdown</div>
+    <div id="lb-breakdown" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px"></div>
+  </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <h3>✏️ Customise Players</h3>
+    <div class="modal-section">
+      <h4>PLAYER 1</h4>
+      <label>Name</label>
+      <input type="text" id="inp-n1" placeholder="Om" maxlength="20">
+      <label>Colour</label>
+      <div class="color-swatches" id="swatches1"></div>
+    </div>
+    <div class="modal-section">
+      <h4>PLAYER 2</h4>
+      <label>Name</label>
+      <input type="text" id="inp-n2" placeholder="Shalini" maxlength="20">
+      <label>Colour</label>
+      <div class="color-swatches" id="swatches2"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeEdit()">Cancel</button>
+      <button class="btn-save" onclick="saveEdit()">Save & Sync</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// ─── CONFIG ───────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyDT5ETqNvYxRqY3oQwOo_zWfTp4jGMIxKw",
+  authDomain: "nda-17080.firebaseapp.com",
+  projectId: "nda-17080",
+  storageBucket: "nda-17080.firebasestorage.app",
+  messagingSenderId: "463964179115",
+  appId: "1:463964179115:web:ea971cc90047a2bfe485ee"
+};
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
+
+// ─── COLOUR PALETTE ───────────────────
+const PALETTE = [
+  {hex:'#7c4dff', name:'Violet'},
+  {hex:'#0097a7', name:'Teal'},
+  {hex:'#e91e63', name:'Pink'},
+  {hex:'#ff6f00', name:'Amber'},
+  {hex:'#2e7d32', name:'Green'},
+  {hex:'#1565c0', name:'Blue'},
+  {hex:'#c62828', name:'Red'},
+  {hex:'#f57f17', name:'Yellow'},
+  {hex:'#00838f', name:'Cyan'},
+  {hex:'#6a1b9a', name:'Purple'},
+];
+
+// ─── DATA ─────────────────────────────
+const PHASES = [
+  { id:'ph1', label:'🟢 Phase 1 – High Frequency + Easy', dates:'Jun 2 – Jul 6', weeks:[
+    { label:'Week 1', dates:'Jun 2–8', cls:'easy', subjects:[
+      { tag:'MATHEMATICS', cls:'tag-math', chapters:[
+        {id:'m-sets',text:'Sets, Relations & Functions',days:'2d'},
+        {id:'m-complex',text:'Complex Numbers',days:'2d'},
+        {id:'m-quad',text:'Quadratic Equations',days:'2d'},
+      ]},
+      { tag:'ENGLISH (GAT)', cls:'tag-eng', chapters:[
+        {id:'e-error',text:'Spotting Errors – Grammar Rules',days:'daily'},
+        {id:'e-vocab',text:'Vocabulary – 20 words/day',days:'daily'},
+      ]},
+    ]},
+    { label:'Week 2', dates:'Jun 9–15', cls:'easy', subjects:[
+      { tag:'MATHEMATICS', cls:'tag-math', chapters:[
+        {id:'m-seq',text:'Sequences & Series (AP, GP)',days:'2d'},
+        {id:'m-pnc',text:'Permutations & Combinations',days:'2d'},
+        {id:'m-binom',text:'Binomial Theorem',days:'2d'},
+      ]},
+      { tag:'GAT – PHYSICS', cls:'tag-gat', chapters:[
+        {id:'g-matter',text:'Physical Properties & States of Matter',days:'2d'},
+        {id:'g-motion',text:'Motion, Laws of Motion',days:'2d'},
+      ]},
+    ]},
+    { label:'Week 3', dates:'Jun 16–22', cls:'easy', subjects:[
+      { tag:'MATHEMATICS', cls:'tag-math', chapters:[
+        {id:'m-trig',text:'Trigonometry – Ratios & Identities',days:'3d'},
+        {id:'m-height',text:'Heights & Distances',days:'2d'},
+      ]},
+      { tag:'GAT – HISTORY', cls:'tag-gat', chapters:[
+        {id:'g-freedom',text:'Freedom Struggle – Key Events',days:'2d'},
+        {id:'g-ancient',text:'Ancient & Medieval India (brief)',days:'2d'},
+      ]},
+    ]},
+    { label:'Week 4', dates:'Jun 23–29', cls:'easy', subjects:[
+      { tag:'MATHEMATICS', cls:'tag-math', chapters:[
+        {id:'m-coord',text:'Straight Lines & Circles',days:'3d'},
+        {id:'m-parab',text:'Conic Sections – Parabola',days:'2d'},
+      ]},
+      { tag:'GAT – GEOGRAPHY', cls:'tag-gat', chapters:[
+        {id:'g-earth',text:'Earth, Atmosphere & Seasons',days:'2d'},
+        {id:'g-rivers',text:'Rivers, Lakes, Soils of India',days:'2d'},
+      ]},
+    ]},
+    { label:'Week 5', dates:'Jun 30–Jul 6', cls:'easy', subjects:[
+      { tag:'MATHEMATICS', cls:'tag-math', chapters:[
+        {id:'m-stats',text:'Statistics – Mean, Median, SD',days:'2d'},
+        {id:'m-prob',text:'Probability – Basic Concepts',days:'2d'},
+      ]},
+      { tag:'GAT – POLITY', cls:'tag-gat', chapters:[
+        {id:'g-const',text:'Constitution – Preamble, FRs, DPSPs',days:'2d'},
+        {id:'g-parl',text:'Parliament, President, PM',days:'2d'},
+      ]},
+    ]},
+  ]},
+  { id:'ph2', label:'🟠 Phase 2 – Medium Priority', dates:'Jul 7 – Aug 3', weeks:[
+    { label:'Week 6', dates:'Jul 7–13', cls:'medium', subjects:[
+      { tag:'MATHEMATICS', cls:'tag-math', chapters:[
+        {id:'m-mat',text:'Matrices – Operations, Transpose',days:'2d'},
+        {id:'m-det',text:"Determinants – Properties, Cramer's Rule",days:'3d'},
+      ]},
+      { tag:'GAT – CHEMISTRY', cls:'tag-gat', chapters:[
+        {id:'g-chem1',text:'Physical & Chemical Changes',days:'1d'},
+        {id:'g-chem2',text:'Elements, Compounds, Mixtures',days:'1d'},
+        {id:'g-chem3',text:'Acids, Bases & Salts',days:'1d'},
+      ]},
+    ]},
+    { label:'Week 7', dates:'Jul 14–20', cls:'medium', subjects:[
+      { tag:'MATHEMATICS', cls:'tag-math', chapters:[
+        {id:'m-diff',text:'Differentiation – Rules, Chain Rule',days:'3d'},
+        {id:'m-appd',text:'Applications of Derivatives',days:'2d'},
+      ]},
+      { tag:'GAT – PHYSICS', cls:'tag-gat', chapters:[
+        {id:'g-work',text:'Work, Energy, Power',days:'1d'},
+        {id:'g-grav',text:'Gravitation',days:'1d'},
+        {id:'g-optics',text:'Sound & Optics (basics)',days:'1d'},
+      ]},
+    ]},
+    { label:'Week 8', dates:'Jul 21–27', cls:'medium', subjects:[
+      { tag:'MATHEMATICS', cls:'tag-math', chapters:[
+        {id:'m-integ',text:'Integration – Standard Methods',days:'3d'},
+        {id:'m-defint',text:'Definite Integrals',days:'2d'},
+      ]},
+      { tag:'GAT – BIOLOGY', cls:'tag-gat', chapters:[
+        {id:'g-body',text:'Human Body – Systems Overview',days:'2d'},
+        {id:'g-disease',text:'Diseases & Nutrition',days:'1d'},
+      ]},
+    ]},
+    { label:'Week 9', dates:'Jul 28–Aug 3', cls:'medium', subjects:[
+      { tag:'MATHEMATICS', cls:'tag-math', chapters:[
+        {id:'m-vec',text:'Vectors – Dot & Cross Product',days:'3d'},
+        {id:'m-3dline',text:'Lines in 3D Space',days:'2d'},
+      ]},
+      { tag:'GAT – GENERAL SCIENCE', cls:'tag-gat', chapters:[
+        {id:'g-comp',text:'Computers & Technology Basics',days:'1d'},
+        {id:'g-def',text:'Defence Technology, Space',days:'1d'},
+        {id:'g-env',text:'Environmental Science',days:'1d'},
+      ]},
+    ]},
+  ]},
+  { id:'ph3', label:'🔴 Phase 3 – Hard but Scoring', dates:'Aug 4 – Aug 24', weeks:[
+    { label:'Week 10', dates:'Aug 4–10', cls:'hard', subjects:[
+      { tag:'MATHEMATICS', cls:'tag-math', chapters:[
+        {id:'m-de',text:'Differential Equations',days:'3d'},
+        {id:'m-planes',text:'Planes in 3D Geometry',days:'2d'},
+      ]},
+      { tag:'ENGLISH (GAT)', cls:'tag-eng', chapters:[
+        {id:'e-rc',text:'Reading Comprehension Strategies',days:'2d'},
+        {id:'e-fill',text:'Sentence Completion & Fill-ups',days:'1d'},
+      ]},
+    ]},
+    { label:'Week 11', dates:'Aug 11–17', cls:'hard', subjects:[
+      { tag:'MATHEMATICS', cls:'tag-math', chapters:[
+        {id:'m-invtrig',text:'Inverse Trigonometric Functions',days:'2d'},
+        {id:'m-ellipse',text:'Ellipse & Hyperbola (Conics)',days:'3d'},
+      ]},
+      { tag:'GAT – ECONOMICS', cls:'tag-gat', chapters:[
+        {id:'g-eco1',text:'Indian Economy – Budget, GDP, Inflation',days:'2d'},
+        {id:'g-eco2',text:'Five-Year Plans, Make in India',days:'1d'},
+      ]},
+    ]},
+    { label:'Week 12', dates:'Aug 18–24', cls:'hard', subjects:[
+      { tag:'MATHEMATICS', cls:'tag-math', chapters:[
+        {id:'m-lp',text:'Linear Programming (basics)',days:'2d'},
+        {id:'m-area',text:'Area under Curves',days:'2d'},
+        {id:'m-logic',text:'Mathematical Reasoning',days:'1d'},
+      ]},
+      { tag:'GAT – CURRENT AFFAIRS', cls:'tag-gat', chapters:[
+        {id:'g-def2',text:'Defence News (last 6 months)',days:'1d'},
+        {id:'g-awards',text:'Awards, Sports, Summits 2025–26',days:'1d'},
+        {id:'g-intl',text:'International Relations',days:'1d'},
+      ]},
+    ]},
+  ]},
+  { id:'ph4', label:'⭐ Phase 4 – Wrap-up Remaining', dates:'Aug 25 – Sep 1', weeks:[
+    { label:'Week 13', dates:'Aug 25–Sep 1', cls:'gold', subjects:[
+      { tag:'MATHS – Remaining', cls:'tag-math', chapters:[
+        {id:'m-limits',text:'Limits & Continuity',days:'1d'},
+        {id:'m-maxmin',text:'Maxima & Minima problems',days:'1d'},
+        {id:'m-3dfull',text:'Coordinate Geometry 3D – full',days:'1d'},
+      ]},
+      { tag:'GAT – Remaining', cls:'tag-gat', chapters:[
+        {id:'g-carbon',text:'Chemistry – Carbon compounds, Metals',days:'1d'},
+        {id:'g-genetics',text:'Biology – Genetics, Plant Kingdom',days:'1d'},
+        {id:'g-histgap',text:'History – Modern India gaps',days:'1d'},
+        {id:'g-worldgeo',text:'Geography – World Geography',days:'1d'},
+      ]},
+    ]},
+  ]},
+  { id:'ph5', label:'🔵 Phase 5 – Revision + Mock Tests', dates:'Sep 2 – Sep 12', weeks:[
+    { label:'Sep 2–5', dates:'4 days', cls:'rev', subjects:[
+      { tag:'REVISION – MATHS', cls:'tag-rev', chapters:[
+        {id:'r-mathpaper',text:'Solve 2 previous year Maths papers',days:'2d'},
+        {id:'r-mathweak',text:'Weak chapter targeted practice',days:'2d'},
+      ]},
+    ]},
+    { label:'Sep 6–9', dates:'4 days', cls:'rev', subjects:[
+      { tag:'REVISION – GAT', cls:'tag-rev', chapters:[
+        {id:'r-gatpaper',text:'2 full GAT previous year papers',days:'2d'},
+        {id:'r-eng',text:'English – Comprehension + Vocab flash',days:'1d'},
+        {id:'r-ca',text:'Current Affairs rapid revision',days:'1d'},
+      ]},
+    ]},
+    { label:'Sep 10–12', dates:'Final 3 days', cls:'rev', subjects:[
+      { tag:'FINAL SPRINT', cls:'tag-rev', chapters:[
+        {id:'r-mock',text:'Full mock test (both papers)',days:'Sep 10'},
+        {id:'r-analyse',text:'Analyse errors · Formulae revision',days:'Sep 11'},
+        {id:'r-rest',text:'Rest. Prepare documents. Sleep early.',days:'Sep 12'},
+      ]},
+    ]},
+  ]},
+];
+
+const DAILY_SLOTS = [
+  {id:'d-wake', time:'5:00–6:00',  title:'Wake-up + Exercise',         sub:'Physical fitness for SSB'},
+  {id:'d-math1',time:'6:00–8:00',  title:'Mathematics Session 1',      sub:'Fresh mind = hard concepts'},
+  {id:'d-break1',time:'8:00–9:00', title:'Breakfast + Break',          sub:'Rest your mind'},
+  {id:'d-gat1', time:'9:00–11:00', title:'GAT – Science / GK',         sub:'Theory + current affairs'},
+  {id:'d-eng',  time:'11:15–1:00', title:'English / GAT Part B',       sub:'Vocab, grammar, comprehension'},
+  {id:'d-lunch',time:'1:00–2:30',  title:'Lunch + Rest',               sub:'Mandatory rest'},
+  {id:'d-math2',time:'2:30–4:30',  title:'Mathematics Session 2',      sub:'Practice problems'},
+  {id:'d-gat2', time:'5:00–7:00',  title:'GAT – History/Geography',    sub:'Reading + notes'},
+  {id:'d-news', time:'7:00–8:00',  title:'Dinner + News',              sub:'Current affairs 15 mins'},
+  {id:'d-rev',  time:'8:00–9:30',  title:'Revision + Previous Papers', sub:'Daily 15 MCQs each subject'},
+];
+
+// ─── STATE ────────────────────────────
+let state = {
+  players: [
+    { name:'Om',     color:'#7c4dff' },
+    { name:'Shalini',color:'#0097a7' },
+  ],
+  chapters: {},   // chId -> {p1:bool, p2:bool}
+  daily: {},      // slotId-YYYY-MM-DD -> {p1:bool, p2:bool}
+};
+let activePlayer = 1;
+let editColors = ['#7c4dff','#0097a7'];
+const REF = doc(db,'nda2026','shared');
+
+// ─── FIRESTORE ────────────────────────
+function setSyncStatus(s) {
+  const dot  = document.getElementById('syncDot');
+  const text = document.getElementById('syncText');
+  dot.className = 'sync-dot ' + s;
+  text.textContent = s === 'connected' ? 'Live – changes sync instantly'
+                   : s === 'syncing'   ? 'Saving...'
+                   : s === 'error'     ? 'Offline – check connection'
+                   : 'Connecting...';
+}
+
+async function initFirestore() {
+  try {
+    const snap = await getDoc(REF);
+    if (!snap.exists()) {
+      await setDoc(REF, state);
+    } else {
+      state = { ...state, ...snap.data() };
+    }
+    setSyncStatus('connected');
+    document.getElementById('loadingScreen').classList.add('hidden');
+    boot();
+
+    // live listener
+    onSnapshot(REF, (s) => {
+      if (s.exists()) {
+        const remote = s.data();
+        state = { ...state, ...remote };
+        applyPlayers();
+        refreshAllChapterUI();
+        renderDaily();
+        if (document.getElementById('tab-leaderboard').classList.contains('active')) renderLeaderboard();
+        updateOverview();
+      }
+    });
+  } catch(e) {
+    setSyncStatus('error');
+    document.getElementById('loadingScreen').classList.add('hidden');
+    boot();
+    console.error(e);
+  }
+}
+
+async function persist(patch) {
+  setSyncStatus('syncing');
+  try {
+    await updateDoc(REF, patch);
+    setSyncStatus('connected');
+  } catch(e) {
+    // try setDoc as fallback
+    try { await setDoc(REF, state); setSyncStatus('connected'); }
+    catch(e2) { setSyncStatus('error'); }
+  }
+}
+
+// ─── BOOT ─────────────────────────────
+function boot() {
+  updateCountdown();
+  applyPlayers();
+  renderChapters();
+  renderDaily();
+  setTodayLabel();
+}
+
+function todayKey() {
+  return new Date().toISOString().slice(0,10);
+}
+
+function setTodayLabel() {
+  const d = new Date();
+  document.getElementById('today-label').textContent =
+    d.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});
+}
+
+function updateCountdown() {
+  const diff = Math.ceil((new Date('2026-09-13') - new Date()) / 86400000);
+  document.getElementById('cdChip').textContent = diff > 0 ? diff + ' DAYS LEFT' : 'EXAM DAY!';
+}
+
+// ─── TABS ─────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'leaderboard') renderLeaderboard();
+}
+window.switchTab = switchTab;
+
+// ─── PLAYER SWITCH ────────────────────
+function setActivePlayer(p) {
+  activePlayer = p;
+  document.getElementById('pbtn1').classList.toggle('active', p===1);
+  document.getElementById('pbtn2').classList.toggle('active', p===2);
+}
+window.setActivePlayer = setActivePlayer;
+
+// ─── APPLY PLAYER STYLES ──────────────
+function applyPlayers() {
+  const [p1, p2] = state.players;
+  const c1 = p1.color, c2 = p2.color;
+
+  document.documentElement.style.setProperty('--p1', c1);
+  document.documentElement.style.setProperty('--p1-l', lighten(c1));
+  document.documentElement.style.setProperty('--p2', c2);
+  document.documentElement.style.setProperty('--p2-l', lighten(c2));
+
+  // player buttons
+  const pb1 = document.getElementById('pbtn1');
+  const pb2 = document.getElementById('pbtn2');
+  pb1.style.borderColor = c1; pb1.style.color = pb1.classList.contains('active') ? '#fff' : c1;
+  pb1.style.background  = pb1.classList.contains('active') ? c1 : 'transparent';
+  pb2.style.borderColor = c2; pb2.style.color = pb2.classList.contains('active') ? '#fff' : c2;
+  pb2.style.background  = pb2.classList.contains('active') ? c2 : 'transparent';
+  document.getElementById('pbtn1-name').textContent = p1.name;
+  document.getElementById('pbtn2-name').textContent = p2.name;
+
+  // overview
+  document.getElementById('ov-dot1').style.background = c1;
+  document.getElementById('ov-dot2').style.background = c2;
+  document.getElementById('ov-name1').textContent = p1.name.toUpperCase();
+  document.getElementById('ov-name2').textContent = p2.name.toUpperCase();
+  document.getElementById('ov-bar1').style.background = c1;
+  document.getElementById('ov-bar2').style.background = c2;
+
+  // leaderboard
+  document.getElementById('lb-n1').textContent = p1.name;
+  document.getElementById('lb-n2').textContent = p2.name;
+  document.getElementById('lb-av1').textContent = p1.name[0].toUpperCase();
+  document.getElementById('lb-av2').textContent = p2.name[0].toUpperCase();
+  document.getElementById('lb-av1').style.background = `linear-gradient(135deg,${c1},${lighten(c1)})`;
+  document.getElementById('lb-av2').style.background = `linear-gradient(135deg,${c2},${lighten(c2)})`;
+  document.getElementById('lb-bar1').style.background = c1;
+  document.getElementById('lb-bar2').style.background = c2;
+
+  // mini checks already in DOM
+  document.querySelectorAll('.mini-check[data-p="1"]').forEach(el => {
+    el.style.borderColor = c1;
+    if (el.classList.contains('done')) el.style.background = c1;
+  });
+  document.querySelectorAll('.mini-check[data-p="2"]').forEach(el => {
+    el.style.borderColor = c2;
+    if (el.classList.contains('done')) el.style.background = c2;
+  });
+
+  // pcheck names
+  document.querySelectorAll('.pcheck-name[data-pi="0"]').forEach(el => el.textContent = p1.name);
+  document.querySelectorAll('.pcheck-name[data-pi="1"]').forEach(el => el.textContent = p2.name);
+}
+
+function lighten(hex) {
+  // simple lighten: mix with white 40%
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  const mix = (v) => Math.round(v + (255-v)*0.45).toString(16).padStart(2,'0');
+  return '#' + mix(r) + mix(g) + mix(b);
+}
+
+// ─── CHAPTERS ─────────────────────────
+function getAllChapterIds() {
+  const ids = [];
+  PHASES.forEach(ph => ph.weeks.forEach(w => w.subjects.forEach(s => s.chapters.forEach(c => ids.push(c.id)))));
+  return ids;
+}
+
+function toggleChapter(chId, p) {
+  if (!state.chapters[chId]) state.chapters[chId] = {p1:false,p2:false};
+  state.chapters[chId]['p'+p] = !state.chapters[chId]['p'+p];
+  updateChapterUI(chId);
+  updateOverview();
+  persist({ [`chapters.${chId}`]: state.chapters[chId] });
+}
+window.toggleChapter = toggleChapter;
+
+function updateChapterUI(chId) {
+  const d  = state.chapters[chId] || {p1:false,p2:false};
+  const c1 = state.players[0].color, c2 = state.players[1].color;
+  [1,2].forEach(p => {
+    const el = document.querySelector(`.mini-check[data-ch="${chId}"][data-p="${p}"]`);
+    if (!el) return;
+    const done = d['p'+p];
+    el.classList.toggle('done', done);
+    el.textContent = done ? '✓' : '';
+    const col = p===1 ? c1 : c2;
+    el.style.borderColor = col;
+    el.style.background  = done ? col : 'transparent';
+  });
+}
+
+function refreshAllChapterUI() {
+  getAllChapterIds().forEach(id => updateChapterUI(id));
+}
+
+function renderChapters() {
+  const cont = document.getElementById('chapters-content');
+  cont.innerHTML = '';
+  PHASES.forEach(ph => {
+    const pb = document.createElement('div');
+    pb.className = 'phase-block';
+    pb.innerHTML = `<div class="phase-hdr"><h3>${ph.label}</h3><span class="dates">${ph.dates}</span></div>`;
+    const wg = document.createElement('div');
+    wg.className = 'week-grid';
+    ph.weeks.forEach(wk => {
+      const wc = document.createElement('div');
+      wc.className = 'week-card';
+      let html = `<div class="week-hdr ${wk.cls}"><span class="week-lbl">${wk.label}</span><span class="week-date">${wk.dates}</span></div><div class="chapter-list">`;
+      wk.subjects.forEach(sub => {
+        html += `<div class="subj-tag ${sub.cls}">${sub.tag}</div>`;
+        sub.chapters.forEach(ch => {
+          const d  = state.chapters[ch.id] || {p1:false,p2:false};
+          const c1 = state.players[0].color, c2 = state.players[1].color;
+          const mk = (p,col,done) => `<div class="mini-check${done?' done':''}" data-ch="${ch.id}" data-p="${p}" onclick="toggleChapter('${ch.id}',${p})" title="${state.players[p-1].name}" style="border-color:${col};background:${done?col:'transparent'}">${done?'✓':''}</div>`;
+          html += `<div class="ch-item">
+            <div style="flex:1"><div class="ch-text">${ch.text}</div><div class="ch-days">${ch.days}</div></div>
+            <div class="dual-checks">${mk(1,c1,d.p1)}${mk(2,c2,d.p2)}</div>
+          </div>`;
+        });
+      });
+      html += '</div>';
+      wc.innerHTML = html;
+      wg.appendChild(wc);
+    });
+    pb.appendChild(wg);
+    cont.appendChild(pb);
+  });
+  updateOverview();
+}
+
+function updateOverview() {
+  const total = getAllChapterIds().length;
+  let d1=0,d2=0;
+  getAllChapterIds().forEach(id => {
+    const d = state.chapters[id]||{};
+    if(d.p1) d1++; if(d.p2) d2++;
+  });
+  document.getElementById('ov-done1').textContent = d1;
+  document.getElementById('ov-total1').textContent = total;
+  document.getElementById('ov-done2').textContent = d2;
+  document.getElementById('ov-total2').textContent = total;
+  document.getElementById('ov-bar1').style.width = (d1/total*100)+'%';
+  document.getElementById('ov-bar2').style.width = (d2/total*100)+'%';
+}
+
+// ─── DAILY ────────────────────────────
+function toggleDaily(slotId, p) {
+  const key = slotId+'-'+todayKey();
+  if (!state.daily[key]) state.daily[key] = {p1:false,p2:false};
+  state.daily[key]['p'+p] = !state.daily[key]['p'+p];
+  updateDailyUI(slotId);
+  persist({ [`daily.${key}`]: state.daily[key] });
+}
+window.toggleDaily = toggleDaily;
+
+function updateDailyUI(slotId) {
+  const key  = slotId+'-'+todayKey();
+  const d    = state.daily[key]||{p1:false,p2:false};
+  const c1   = state.players[0].color, c2 = state.players[1].color;
+  const card = document.querySelector(`.slot-card[data-slot="${slotId}"]`);
+  if (!card) return;
+  [1,2].forEach(p => {
+    const pc = card.querySelector(`.pcheck[data-p="${p}"]`);
+    if (!pc) return;
+    const done = d['p'+p];
+    const col  = p===1?c1:c2;
+    pc.classList.toggle('done', done);
+    pc.querySelector('.pcheck-box').textContent = done ? '✓' : '';
+    pc.querySelector('.pcheck-box').style.borderColor = col;
+    if (done) { pc.querySelector('.pcheck-box').style.background = col; pc.style.borderColor = col; pc.style.background = col+'22'; }
+    else { pc.querySelector('.pcheck-box').style.background = 'transparent'; pc.style.borderColor = 'var(--border)'; pc.style.background = 'transparent'; }
+  });
+  card.style.borderColor = (d.p1&&d.p2) ? 'var(--easy-l)' : (d.p1||d.p2) ? 'var(--gold)' : '';
+}
+
+function renderDaily() {
+  const cont = document.getElementById('daily-content');
+  cont.innerHTML = '';
+  const c1 = state.players[0].color, c2 = state.players[1].color;
+  DAILY_SLOTS.forEach(slot => {
+    const key  = slot.id+'-'+todayKey();
+    const d    = state.daily[key]||{p1:false,p2:false};
+    const both = d.p1&&d.p2, one = d.p1||d.p2;
+    const div = document.createElement('div');
+    div.className = 'slot-card';
+    div.dataset.slot = slot.id;
+    div.style.borderColor = both ? 'var(--easy-l)' : one ? 'var(--gold)' : '';
+    const mkpc = (p,col,done) => `
+      <div class="pcheck${done?' done':''}" data-p="${p}" data-slot="${slot.id}" onclick="toggleDaily('${slot.id}',${p})"
+        style="border-color:${done?col:'var(--border)'};background:${done?col+'22':'transparent'}">
+        <div class="pcheck-box" style="border-color:${col};background:${done?col:'transparent'}">${done?'✓':''}</div>
+        <span class="pcheck-name" data-pi="${p-1}">${state.players[p-1].name}</span>
+      </div>`;
+    div.innerHTML = `
+      <div class="slot-time">${slot.time}</div>
+      <div class="slot-title">${slot.title}</div>
+      <div class="slot-sub">${slot.sub}</div>
+      <div class="player-checks">${mkpc(1,c1,d.p1)}${mkpc(2,c2,d.p2)}</div>`;
+    cont.appendChild(div);
+  });
+}
+
+// ─── LEADERBOARD ──────────────────────
+function renderLeaderboard() {
+  const total = getAllChapterIds().length;
+  let c1=0,c2=0;
+  getAllChapterIds().forEach(id => { const d=state.chapters[id]||{}; if(d.p1)c1++; if(d.p2)c2++; });
+  const today = todayKey();
+  let t1=0,t2=0;
+  DAILY_SLOTS.forEach(sl => {
+    const d = state.daily[sl.id+'-'+today]||{};
+    if(d.p1)t1++; if(d.p2)t2++;
+  });
+  const pct1=Math.round(c1/total*100), pct2=Math.round(c2/total*100);
+  document.getElementById('lb-pct1').textContent=pct1;
+  document.getElementById('lb-pct2').textContent=pct2;
+  document.getElementById('lb-ch1').textContent=c1;
+  document.getElementById('lb-ch2').textContent=c2;
+  document.getElementById('lb-t1').textContent=t1;
+  document.getElementById('lb-t2').textContent=t2;
+  document.getElementById('lb-bar1').style.width=pct1+'%';
+  document.getElementById('lb-bar2').style.width=pct2+'%';
+
+  // streaks – last 14 days
+  ['streak1','streak2'].forEach((sid,pi) => {
+    const cont = document.getElementById(sid); cont.innerHTML='';
+    for(let i=13;i>=0;i--) {
+      const d2=new Date(); d2.setDate(d2.getDate()-i);
+      const dk=d2.toISOString().slice(0,10);
+      let on=false;
+      DAILY_SLOTS.forEach(sl => { if((state.daily[sl.id+'-'+dk]||{})['p'+(pi+1)]) on=true; });
+      const dot=document.createElement('div');
+      dot.className='streak-dot'+(on?' on':'');
+      dot.title=dk; cont.appendChild(dot);
+    }
+  });
+
+  // breakdown
+  const bd=document.getElementById('lb-breakdown'); bd.innerHTML='';
+  const c1c=state.players[0].color, c2c=state.players[1].color;
+  PHASES.forEach(ph => {
+    const ids=[]; ph.weeks.forEach(w=>w.subjects.forEach(s=>s.chapters.forEach(c=>ids.push(c.id))));
+    let b1=0,b2=0;
+    ids.forEach(id=>{const d=state.chapters[id]||{}; if(d.p1)b1++; if(d.p2)b2++;});
+    const card=document.createElement('div');
+    card.style.cssText='background:var(--card);border:1px solid var(--border);border-radius:4px;padding:12px 14px;';
+    const pct1b=ids.length?Math.round(b1/ids.length*100):0;
+    const pct2b=ids.length?Math.round(b2/ids.length*100):0;
+    card.innerHTML=`
+      <div style="font-family:Rajdhani;font-size:13px;font-weight:700;color:var(--white);margin-bottom:8px">${ph.label.replace(/🟢|🟠|🔴|⭐|🔵/g,'').trim()}</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:3px">
+        <div style="width:8px;height:8px;border-radius:50%;background:${c1c}"></div>
+        <span style="font-size:12px;color:var(--text-dim);flex:1">${state.players[0].name}</span>
+        <span style="font-family:Share Tech Mono,monospace;font-size:12px;color:${c1c}">${b1}/${ids.length}</span>
+      </div>
+      <div style="height:4px;background:var(--border);border-radius:2px;margin-bottom:8px;overflow:hidden"><div style="height:100%;width:${pct1b}%;background:${c1c};transition:width .4s"></div></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:3px">
+        <div style="width:8px;height:8px;border-radius:50%;background:${c2c}"></div>
+        <span style="font-size:12px;color:var(--text-dim);flex:1">${state.players[1].name}</span>
+        <span style="font-family:Share Tech Mono,monospace;font-size:12px;color:${c2c}">${b2}/${ids.length}</span>
+      </div>
+      <div style="height:4px;background:var(--border);border-radius:2px;overflow:hidden"><div style="height:100%;width:${pct2b}%;background:${c2c};transition:width .4s"></div></div>
+    `;
+    bd.appendChild(card);
+  });
+}
+window.renderLeaderboard = renderLeaderboard;
+
+// ─── EDIT MODAL ───────────────────────
+function openEdit() {
+  document.getElementById('inp-n1').value = state.players[0].name;
+  document.getElementById('inp-n2').value = state.players[1].name;
+  editColors = [state.players[0].color, state.players[1].color];
+  buildSwatches();
+  document.getElementById('editModal').classList.add('open');
+}
+window.openEdit = openEdit;
+
+function closeEdit() { document.getElementById('editModal').classList.remove('open'); }
+window.closeEdit = closeEdit;
+
+function buildSwatches() {
+  [1,2].forEach(pi => {
+    const cont = document.getElementById('swatches'+pi);
+    cont.innerHTML = '';
+    PALETTE.forEach(({hex}) => {
+      const sw = document.createElement('div');
+      sw.className = 'swatch' + (editColors[pi-1]===hex?' selected':'');
+      sw.style.background = hex;
+      sw.title = hex;
+      sw.onclick = () => {
+        editColors[pi-1] = hex;
+        cont.querySelectorAll('.swatch').forEach(s => s.classList.remove('selected'));
+        sw.classList.add('selected');
+      };
+      cont.appendChild(sw);
+    });
+  });
+}
+
+async function saveEdit() {
+  const n1 = document.getElementById('inp-n1').value.trim() || 'Om';
+  const n2 = document.getElementById('inp-n2').value.trim() || 'Shalini';
+  state.players = [
+    { name: n1, color: editColors[0] },
+    { name: n2, color: editColors[1] },
+  ];
+  applyPlayers();
+  refreshAllChapterUI();
+  renderDaily();
+  updateOverview();
+  closeEdit();
+  await persist({ players: state.players });
+}
+window.saveEdit = saveEdit;
+
+// ─── GO ───────────────────────────────
+initFirestore();
+</script>
+</body>
+</html>
